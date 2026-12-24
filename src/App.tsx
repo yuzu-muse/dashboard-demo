@@ -1,0 +1,454 @@
+import { useEffect, useMemo, useRef, useState } from "react"
+import {
+  ArrowDownRight,
+  ArrowUpRight,
+  Bot,
+  CalendarDays,
+  CheckSquare,
+  Cloud,
+  CloudRain,
+  CloudSun,
+  Cpu,
+  GraduationCap,
+  Inbox,
+  LayoutDashboard,
+  Mail,
+  RefreshCw,
+  Sun,
+  UserRound,
+} from "lucide-react"
+
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card"
+import { Empty, EmptyDescription, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemMedia,
+  ItemSeparator,
+  ItemTitle,
+} from "@/components/ui/item"
+import { Skeleton } from "@/components/ui/skeleton"
+import { cn } from "@/lib/utils"
+
+type SectionId = "ai" | "tech" | "school" | "personal"
+type Filter = "all" | SectionId
+
+const stats = [
+  {
+    label: "Weather",
+    value: "29°C",
+    badge: "Partly cloudy",
+    up: true,
+    footer: "High 31°C, low 26°C",
+    detail: "Light showers possible in the late afternoon.",
+    icon: CloudSun,
+  },
+  {
+    label: "Events today",
+    value: "4",
+    badge: "+1 vs yesterday",
+    up: true,
+    footer: "Next at 10:30 AM",
+    detail: "Two meetings, one class, one appointment.",
+    icon: CalendarDays,
+  },
+  {
+    label: "Tasks due",
+    value: "3",
+    badge: "1 overdue",
+    up: false,
+    footer: "Due by 6:00 PM",
+    detail: "Finish the report outline first.",
+    icon: CheckSquare,
+  },
+  {
+    label: "Unread",
+    value: "12",
+    badge: "3 important",
+    up: false,
+    footer: "Across 2 inboxes",
+    detail: "Mostly newsletters and notifications.",
+    icon: Mail,
+  },
+]
+
+const sections: {
+  id: SectionId
+  title: string
+  icon: typeof Bot
+  items: { headline: string; source: string; time: string; detail: string }[]
+}[] = [
+  {
+    id: "ai",
+    title: "AI news",
+    icon: Bot,
+    items: [
+      {
+        headline: "A new open model tops a public reasoning benchmark",
+        source: "Lab blog",
+        time: "06:12",
+        detail: "Placeholder summary of a model release and what changed.",
+      },
+      {
+        headline: "Agent frameworks add native support for long-running tasks",
+        source: "Dev news",
+        time: "05:48",
+        detail: "Placeholder summary covering resumable runs and tool tracing.",
+      },
+      {
+        headline: "Inference costs fall again as smaller models improve",
+        source: "Industry report",
+        time: "04:30",
+        detail: "Placeholder summary of pricing and quality trade-offs.",
+      },
+    ],
+  },
+  {
+    id: "tech",
+    title: "Tech news",
+    icon: Cpu,
+    items: [
+      {
+        headline: "A popular runtime ships a faster package installer",
+        source: "Release notes",
+        time: "06:02",
+        detail: "Placeholder summary of the headline performance changes.",
+      },
+      {
+        headline: "Next-generation laptop chips promise longer battery life",
+        source: "Hardware press",
+        time: "03:15",
+        detail: "Placeholder summary of efficiency claims and availability.",
+      },
+      {
+        headline: "A major browser release tightens tracking protections",
+        source: "Browser blog",
+        time: "01:40",
+        detail: "Placeholder summary of what site owners need to check.",
+      },
+    ],
+  },
+  {
+    id: "school",
+    title: "School",
+    icon: GraduationCap,
+    items: [
+      {
+        headline: "Assembly moves to the hall this Friday",
+        source: "Announcements",
+        time: "Yesterday",
+        detail: "Placeholder notice with reporting time and venue.",
+      },
+      {
+        headline: "Project proposals are due next Monday",
+        source: "Class board",
+        time: "Yesterday",
+        detail: "Placeholder reminder with the submission checklist.",
+      },
+      {
+        headline: "Library extends opening hours during revision week",
+        source: "Announcements",
+        time: "Tue",
+        detail: "Placeholder notice covering the revised schedule.",
+      },
+    ],
+  },
+  {
+    id: "personal",
+    title: "Personal",
+    icon: UserRound,
+    items: [
+      {
+        headline: "Dentist appointment confirmed for Saturday morning",
+        source: "Calendar",
+        time: "09:00 Sat",
+        detail: "Placeholder event with travel time already blocked out.",
+      },
+      {
+        headline: "Package arriving today by early evening",
+        source: "Delivery",
+        time: "By 18:00",
+        detail: "Placeholder delivery update with tracking status.",
+      },
+      {
+        headline: "Weekly review is ready to start",
+        source: "Tasks",
+        time: "Any time",
+        detail: "Placeholder prompt to clear the inbox and plan the week.",
+      },
+    ],
+  },
+]
+
+const weekend = [
+  { day: "Saturday", icon: Sun, high: "32°C", low: "26°C", note: "Mostly sunny" },
+  { day: "Sunday", icon: CloudSun, high: "31°C", low: "26°C", note: "Partly cloudy" },
+  { day: "Monday", icon: CloudRain, high: "29°C", low: "25°C", note: "Afternoon showers" },
+  { day: "Tuesday", icon: Cloud, high: "30°C", low: "25°C", note: "Overcast" },
+]
+
+const filters: { id: Filter; label: string }[] = [
+  { id: "all", label: "All sections" },
+  { id: "ai", label: "AI news" },
+  { id: "tech", label: "Tech news" },
+  { id: "school", label: "School" },
+  { id: "personal", label: "Personal" },
+]
+
+function StatSkeleton() {
+  return (
+    <Card className="rounded-none">
+      <CardHeader>
+        <Skeleton className="h-3 w-24" />
+        <Skeleton className="h-8 w-20" />
+      </CardHeader>
+      <CardFooter className="flex-col items-start gap-2">
+        <Skeleton className="h-3 w-32" />
+        <Skeleton className="h-3 w-full" />
+      </CardFooter>
+    </Card>
+  )
+}
+
+function SectionSkeleton() {
+  return (
+    <Card className="rounded-none">
+      <CardHeader>
+        <Skeleton className="h-4 w-32" />
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        {[0, 1, 2].map((row) => (
+          <div key={row} className="flex flex-col gap-2">
+            <Skeleton className="h-3.5 w-4/5" />
+            <Skeleton className="h-3 w-3/5" />
+          </div>
+        ))}
+      </CardContent>
+    </Card>
+  )
+}
+
+export default function App() {
+  const [filter, setFilter] = useState<Filter>("all")
+  const [refreshing, setRefreshing] = useState(false)
+  const [updatedAt, setUpdatedAt] = useState<Date>(() => new Date())
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(() => () => {
+    if (timer.current) clearTimeout(timer.current)
+  }, [])
+
+  const today = useMemo(
+    () =>
+      new Intl.DateTimeFormat("en-GB", {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      }).format(new Date()),
+    []
+  )
+
+  const visible = sections.filter((section) => filter === "all" || section.id === filter)
+
+  function refresh() {
+    if (refreshing) return
+    setRefreshing(true)
+    timer.current = setTimeout(() => {
+      setRefreshing(false)
+      setUpdatedAt(new Date())
+    }, 900)
+  }
+
+  return (
+    <div className="min-h-svh bg-background text-foreground">
+      <header className="sticky top-0 z-10 border-b bg-background/95 backdrop-blur">
+        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-3 px-4 py-3 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-none bg-primary text-primary-foreground">
+              <LayoutDashboard className="size-5" aria-hidden />
+            </span>
+            <div className="min-w-0">
+              <h1 className="truncate text-base font-semibold">Daily brief</h1>
+              <p className="truncate text-xs text-muted-foreground">{today}</p>
+            </div>
+          </div>
+          <p className="hidden text-xs text-muted-foreground sm:block" aria-live="polite">
+            {refreshing
+              ? "Refreshing..."
+              : `Updated ${updatedAt.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`}
+          </p>
+          <Button
+            type="button"
+            onClick={refresh}
+            disabled={refreshing}
+            className="min-h-11 rounded-none px-4"
+          >
+            <RefreshCw className={cn("size-4", refreshing && "animate-spin motion-reduce:animate-none")} aria-hidden />
+            Refresh
+          </Button>
+        </div>
+      </header>
+
+      <main className="@container/main mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-4 sm:px-6 md:gap-6 md:py-6 lg:px-8">
+        <section aria-label="At a glance">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {refreshing
+              ? stats.map((stat) => <StatSkeleton key={stat.label} />)
+              : stats.map((stat) => (
+                  <Card key={stat.label} className="rounded-none">
+                    <CardHeader>
+                      <CardDescription className="flex items-center gap-2">
+                        <stat.icon className="size-4" aria-hidden />
+                        {stat.label}
+                      </CardDescription>
+                      <CardTitle className="text-2xl font-semibold tabular-nums">
+                        {stat.value}
+                      </CardTitle>
+                      <CardAction>
+                        <Badge variant="outline" className="rounded-none">
+                          {stat.up ? (
+                            <ArrowUpRight aria-hidden />
+                          ) : (
+                            <ArrowDownRight aria-hidden />
+                          )}
+                          {stat.badge}
+                        </Badge>
+                      </CardAction>
+                    </CardHeader>
+                    <CardFooter className="flex-col items-start gap-1 text-xs">
+                      <span className="font-medium">{stat.footer}</span>
+                      <span className="text-muted-foreground">{stat.detail}</span>
+                    </CardFooter>
+                  </Card>
+                ))}
+          </div>
+        </section>
+
+        <nav aria-label="Filter brief sections" className="flex flex-wrap gap-2">
+          {filters.map((item) => (
+            <Button
+              key={item.id}
+              type="button"
+              variant={filter === item.id ? "default" : "outline"}
+              aria-pressed={filter === item.id}
+              onClick={() => setFilter(item.id)}
+              className="min-h-11 rounded-none px-4"
+            >
+              {item.label}
+            </Button>
+          ))}
+        </nav>
+
+        <section aria-label="Brief sections" className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          {refreshing
+            ? visible.map((section) => <SectionSkeleton key={section.id} />)
+            : visible.map((section) => (
+                <Card key={section.id} className="rounded-none">
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2 text-sm">
+                      <section.icon className="size-4" aria-hidden />
+                      {section.title}
+                    </CardTitle>
+                    <CardAction>
+                      <Badge variant="secondary" className="rounded-none">
+                        {section.items.length} items
+                      </Badge>
+                    </CardAction>
+                  </CardHeader>
+                  <CardContent>
+                    <ItemGroup className="gap-0">
+                      {section.items.map((item, index) => (
+                        <div key={item.headline}>
+                          {index > 0 && <ItemSeparator />}
+                          <Item className="rounded-none px-0">
+                            <ItemMedia variant="icon" className="text-muted-foreground">
+                              <section.icon aria-hidden />
+                            </ItemMedia>
+                            <ItemContent className="min-w-0">
+                              <ItemTitle className="line-clamp-2 whitespace-normal">
+                                {item.headline}
+                              </ItemTitle>
+                              <ItemDescription>{item.detail}</ItemDescription>
+                            </ItemContent>
+                            <ItemActions className="flex-col items-end gap-1.5">
+                              <Badge variant="outline" className="rounded-none">
+                                {item.source}
+                              </Badge>
+                              <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+                                {item.time}
+                              </span>
+                            </ItemActions>
+                          </Item>
+                        </div>
+                      ))}
+                    </ItemGroup>
+                  </CardContent>
+                </Card>
+              ))}
+        </section>
+
+        <section aria-label="Weekend weather">
+          <Card className="rounded-none">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-sm">
+                <CloudSun className="size-4" aria-hidden />
+                Weekend weather
+              </CardTitle>
+              <CardDescription>Placeholder forecast for the next four days.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-2 gap-px overflow-hidden rounded-none bg-border ring-1 ring-border lg:grid-cols-4">
+                {weekend.map((day) => (
+                  <div key={day.day} className="flex flex-col gap-1 bg-card p-4">
+                    <span className="text-xs font-medium">{day.day}</span>
+                    <day.icon className="my-1 size-6 text-muted-foreground" aria-hidden />
+                    <span className="text-sm font-semibold tabular-nums">
+                      {day.high} <span className="font-normal text-muted-foreground">/ {day.low}</span>
+                    </span>
+                    <span className="text-xs text-muted-foreground">{day.note}</span>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        </section>
+
+        <section aria-label="Saved for later">
+          <Empty className="rounded-none">
+            <EmptyMedia>
+              <Inbox aria-hidden />
+            </EmptyMedia>
+            <EmptyTitle>Nothing saved for later</EmptyTitle>
+            <EmptyDescription>
+              This empty state is part of the demo. Items saved from the brief would appear here.
+            </EmptyDescription>
+          </Empty>
+        </section>
+
+        <footer className="flex flex-wrap items-center justify-between gap-2 border-t pt-4 text-xs text-muted-foreground">
+          <span>Dashboard demo with static placeholder data. Nothing here is live.</span>
+          <a
+            className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground"
+            href="https://yuzu-muse.github.io/"
+          >
+            More demos
+          </a>
+        </footer>
+      </main>
+    </div>
+  )
+}
