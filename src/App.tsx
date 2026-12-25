@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -16,10 +16,10 @@ import {
   RefreshCw,
   Sun,
   UserRound,
-} from "lucide-react"
+} from "lucide-react";
 
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardAction,
@@ -28,8 +28,13 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card"
-import { Empty, EmptyDescription, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
+} from "@/components/ui/card";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
 import {
   Item,
   ItemActions,
@@ -39,12 +44,12 @@ import {
   ItemMedia,
   ItemSeparator,
   ItemTitle,
-} from "@/components/ui/item"
-import { Skeleton } from "@/components/ui/skeleton"
-import { cn } from "@/lib/utils"
+} from "@/components/ui/item";
+import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 
-type SectionId = "ai" | "tech" | "school" | "personal"
-type Filter = "all" | SectionId
+type SectionId = "ai" | "tech" | "school" | "personal";
+type Filter = "all" | SectionId;
 
 const stats = [
   {
@@ -83,13 +88,13 @@ const stats = [
     detail: "Mostly newsletters and notifications.",
     icon: Mail,
   },
-]
+];
 
 const sections: {
-  id: SectionId
-  title: string
-  icon: typeof Bot
-  items: { headline: string; source: string; time: string; detail: string }[]
+  id: SectionId;
+  title: string;
+  icon: typeof Bot;
+  items: { headline: string; source: string; time: string; detail: string }[];
 }[] = [
   {
     id: "ai",
@@ -191,14 +196,32 @@ const sections: {
       },
     ],
   },
-]
+];
 
 const weekend = [
-  { day: "Saturday", icon: Sun, high: "32°C", low: "26°C", note: "Mostly sunny" },
-  { day: "Sunday", icon: CloudSun, high: "31°C", low: "26°C", note: "Partly cloudy" },
-  { day: "Monday", icon: CloudRain, high: "29°C", low: "25°C", note: "Afternoon showers" },
+  {
+    day: "Saturday",
+    icon: Sun,
+    high: "32°C",
+    low: "26°C",
+    note: "Mostly sunny",
+  },
+  {
+    day: "Sunday",
+    icon: CloudSun,
+    high: "31°C",
+    low: "26°C",
+    note: "Partly cloudy",
+  },
+  {
+    day: "Monday",
+    icon: CloudRain,
+    high: "29°C",
+    low: "25°C",
+    note: "Afternoon showers",
+  },
   { day: "Tuesday", icon: Cloud, high: "30°C", low: "25°C", note: "Overcast" },
-]
+];
 
 const filters: { id: Filter; label: string }[] = [
   { id: "all", label: "All sections" },
@@ -206,7 +229,7 @@ const filters: { id: Filter; label: string }[] = [
   { id: "tech", label: "Tech news" },
   { id: "school", label: "School" },
   { id: "personal", label: "Personal" },
-]
+];
 
 function StatSkeleton() {
   return (
@@ -220,7 +243,7 @@ function StatSkeleton() {
         <Skeleton className="h-3 w-full" />
       </CardFooter>
     </Card>
-  )
+  );
 }
 
 function SectionSkeleton() {
@@ -238,18 +261,21 @@ function SectionSkeleton() {
         ))}
       </CardContent>
     </Card>
-  )
+  );
 }
 
 export default function App() {
-  const [filter, setFilter] = useState<Filter>("all")
-  const [refreshing, setRefreshing] = useState(false)
-  const [updatedAt, setUpdatedAt] = useState<Date>(() => new Date())
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [filter, setFilter] = useState<Filter>("all");
+  const [refreshing, setRefreshing] = useState(false);
+  const [updatedAt, setUpdatedAt] = useState<Date>(() => new Date());
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => () => {
-    if (timer.current) clearTimeout(timer.current)
-  }, [])
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
 
   const today = useMemo(
     () =>
@@ -259,18 +285,20 @@ export default function App() {
         month: "long",
         year: "numeric",
       }).format(new Date()),
-    []
-  )
+    [],
+  );
 
-  const visible = sections.filter((section) => filter === "all" || section.id === filter)
+  const visible = sections.filter(
+    (section) => filter === "all" || section.id === filter,
+  );
 
   function refresh() {
-    if (refreshing) return
-    setRefreshing(true)
+    if (refreshing) return;
+    setRefreshing(true);
     timer.current = setTimeout(() => {
-      setRefreshing(false)
-      setUpdatedAt(new Date())
-    }, 900)
+      setRefreshing(false);
+      setUpdatedAt(new Date());
+    }, 900);
   }
 
   return (
@@ -286,7 +314,10 @@ export default function App() {
               <p className="truncate text-xs text-muted-foreground">{today}</p>
             </div>
           </div>
-          <p className="hidden text-xs text-muted-foreground sm:block" aria-live="polite">
+          <p
+            className="hidden text-xs text-muted-foreground sm:block"
+            aria-live="polite"
+          >
             {refreshing
               ? "Refreshing..."
               : `Updated ${updatedAt.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`}
@@ -297,7 +328,13 @@ export default function App() {
             disabled={refreshing}
             className="min-h-11 rounded-none px-4"
           >
-            <RefreshCw className={cn("size-4", refreshing && "animate-spin motion-reduce:animate-none")} aria-hidden />
+            <RefreshCw
+              className={cn(
+                "size-4",
+                refreshing && "animate-spin motion-reduce:animate-none",
+              )}
+              aria-hidden
+            />
             Refresh
           </Button>
         </div>
@@ -331,14 +368,19 @@ export default function App() {
                     </CardHeader>
                     <CardFooter className="flex-col items-start gap-1 text-xs">
                       <span className="font-medium">{stat.footer}</span>
-                      <span className="text-muted-foreground">{stat.detail}</span>
+                      <span className="text-muted-foreground">
+                        {stat.detail}
+                      </span>
                     </CardFooter>
                   </Card>
                 ))}
           </div>
         </section>
 
-        <nav aria-label="Filter brief sections" className="flex flex-wrap gap-2">
+        <nav
+          aria-label="Filter brief sections"
+          className="flex flex-wrap gap-2"
+        >
           {filters.map((item) => (
             <Button
               key={item.id}
@@ -353,7 +395,10 @@ export default function App() {
           ))}
         </nav>
 
-        <section aria-label="Brief sections" className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <section
+          aria-label="Brief sections"
+          className="grid grid-cols-1 gap-4 lg:grid-cols-2"
+        >
           {refreshing
             ? visible.map((section) => <SectionSkeleton key={section.id} />)
             : visible.map((section) => (
@@ -375,7 +420,10 @@ export default function App() {
                         <div key={item.headline}>
                           {index > 0 && <ItemSeparator />}
                           <Item className="rounded-none px-0">
-                            <ItemMedia variant="icon" className="text-muted-foreground">
+                            <ItemMedia
+                              variant="icon"
+                              className="text-muted-foreground"
+                            >
                               <section.icon aria-hidden />
                             </ItemMedia>
                             <ItemContent className="min-w-0">
@@ -408,18 +456,31 @@ export default function App() {
                 <CloudSun className="size-4" aria-hidden />
                 Weekend weather
               </CardTitle>
-              <CardDescription>Placeholder forecast for the next four days.</CardDescription>
+              <CardDescription>
+                Placeholder forecast for the next four days.
+              </CardDescription>
             </CardHeader>
             <CardContent>
               <div className="grid grid-cols-2 gap-px overflow-hidden rounded-none bg-border ring-1 ring-border lg:grid-cols-4">
                 {weekend.map((day) => (
-                  <div key={day.day} className="flex flex-col gap-1 bg-card p-4">
+                  <div
+                    key={day.day}
+                    className="flex flex-col gap-1 bg-card p-4"
+                  >
                     <span className="text-xs font-medium">{day.day}</span>
-                    <day.icon className="my-1 size-6 text-muted-foreground" aria-hidden />
+                    <day.icon
+                      className="my-1 size-6 text-muted-foreground"
+                      aria-hidden
+                    />
                     <span className="text-sm font-semibold tabular-nums">
-                      {day.high} <span className="font-normal text-muted-foreground">/ {day.low}</span>
+                      {day.high}{" "}
+                      <span className="font-normal text-muted-foreground">
+                        / {day.low}
+                      </span>
                     </span>
-                    <span className="text-xs text-muted-foreground">{day.note}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {day.note}
+                    </span>
                   </div>
                 ))}
               </div>
@@ -434,13 +495,16 @@ export default function App() {
             </EmptyMedia>
             <EmptyTitle>Nothing saved for later</EmptyTitle>
             <EmptyDescription>
-              This empty state is part of the demo. Items saved from the brief would appear here.
+              This empty state is part of the demo. Items saved from the brief
+              would appear here.
             </EmptyDescription>
           </Empty>
         </section>
 
         <footer className="flex flex-wrap items-center justify-between gap-2 border-t pt-4 text-xs text-muted-foreground">
-          <span>Dashboard demo with static placeholder data. Nothing here is live.</span>
+          <span>
+            Dashboard demo with static placeholder data. Nothing here is live.
+          </span>
           <a
             className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground"
             href="https://yuzu-muse.github.io/"
@@ -450,5 +514,5 @@ export default function App() {
         </footer>
       </main>
     </div>
-  )
+  );
 }
