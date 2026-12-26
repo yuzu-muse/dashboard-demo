@@ -6,9 +6,12 @@ import {
   CalendarDays,
   CheckSquare,
   Cloud,
+  CloudDrizzle,
+  CloudLightning,
   CloudRain,
   CloudSun,
   Cpu,
+  Droplets,
   GraduationCap,
   Inbox,
   LayoutDashboard,
@@ -16,6 +19,7 @@ import {
   RefreshCw,
   Sun,
   UserRound,
+  Wind,
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -57,7 +61,7 @@ const stats = [
     value: "29°C",
     badge: "Partly cloudy",
     up: true,
-    footer: "High 31°C, low 26°C",
+    footer: "Next 24 hours below",
     detail: "Light showers possible in the late afternoon.",
     icon: CloudSun,
   },
@@ -198,30 +202,72 @@ const sections: {
   },
 ];
 
-const weekend = [
-  {
-    day: "Saturday",
-    icon: Sun,
-    high: "32°C",
-    low: "26°C",
-    note: "Mostly sunny",
-  },
-  {
-    day: "Sunday",
-    icon: CloudSun,
-    high: "31°C",
-    low: "26°C",
-    note: "Partly cloudy",
-  },
-  {
-    day: "Monday",
-    icon: CloudRain,
-    high: "29°C",
-    low: "25°C",
-    note: "Afternoon showers",
-  },
-  { day: "Tuesday", icon: Cloud, high: "30°C", low: "25°C", note: "Overcast" },
+// Placeholder hourly data in the same shape the space renders from
+// Open-Meteo (hour, condition, temperature, rain chance, wind). No real
+// forecast and no location data; values are fixed demo numbers.
+type HourlyPlaceholder = {
+  hourLabel: string;
+  dayLabel?: string;
+  condition: string;
+  icon: typeof Sun;
+  tempC: number;
+  rainChancePct: number;
+  windKmh: number;
+};
+
+const hourlyConditions: { condition: string; icon: typeof Sun }[] = [
+  { condition: "Partly cloudy", icon: CloudSun },
+  { condition: "Partly cloudy", icon: CloudSun },
+  { condition: "Clear sky", icon: Sun },
+  { condition: "Clear sky", icon: Sun },
+  { condition: "Light rain showers", icon: CloudRain },
+  { condition: "Rain showers", icon: CloudRain },
+  { condition: "Drizzle", icon: CloudDrizzle },
+  { condition: "Thunderstorm", icon: CloudLightning },
+  { condition: "Rain showers", icon: CloudRain },
+  { condition: "Partly cloudy", icon: CloudSun },
+  { condition: "Overcast", icon: Cloud },
+  { condition: "Clear sky", icon: Sun },
+  { condition: "Clear sky", icon: Sun },
+  { condition: "Partly cloudy", icon: CloudSun },
+  { condition: "Partly cloudy", icon: CloudSun },
+  { condition: "Light drizzle", icon: CloudDrizzle },
+  { condition: "Drizzle", icon: CloudDrizzle },
+  { condition: "Overcast", icon: Cloud },
+  { condition: "Clear sky", icon: Sun },
+  { condition: "Clear sky", icon: Sun },
+  { condition: "Partly cloudy", icon: CloudSun },
+  { condition: "Partly cloudy", icon: CloudSun },
+  { condition: "Light rain showers", icon: CloudRain },
+  { condition: "Rain showers", icon: CloudRain },
 ];
+
+const hourlyTemps = [
+  29, 29, 30, 30, 29, 28, 28, 27, 27, 26, 26, 26, 25, 25, 26, 27, 28, 29, 30,
+  31, 31, 30, 29, 29,
+];
+const hourlyRain = [
+  20, 20, 10, 10, 60, 70, 60, 80, 60, 30, 20, 10, 10, 20, 30, 40, 50, 30, 10,
+  10, 20, 30, 50, 60,
+];
+const hourlyWind = [
+  8, 9, 10, 11, 12, 12, 10, 14, 11, 9, 8, 7, 6, 7, 8, 9, 9, 10, 11, 12, 11, 10,
+  10, 9,
+];
+
+const hourlyStartHour = 14;
+const hourly: HourlyPlaceholder[] = hourlyConditions.map((entry, index) => {
+  const hour = (hourlyStartHour + index) % 24;
+  return {
+    ...entry,
+    hourLabel:
+      index === 0 ? "Now" : `${hour % 12 || 12}${hour < 12 ? "am" : "pm"}`,
+    ...(hour === 0 && index > 0 ? { dayLabel: "Next day" } : {}),
+    tempC: hourlyTemps[index] ?? 27,
+    rainChancePct: hourlyRain[index] ?? 20,
+    windKmh: hourlyWind[index] ?? 8,
+  };
+});
 
 const filters: { id: Filter; label: string }[] = [
   { id: "all", label: "All sections" },
@@ -288,6 +334,8 @@ export default function App() {
     [],
   );
 
+  const currentHourly = hourly[0];
+
   const visible = sections.filter(
     (section) => filter === "all" || section.id === filter,
   );
@@ -302,7 +350,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-svh bg-background text-foreground">
+    <div className="min-h-svh overflow-x-clip bg-background text-foreground">
       <header className="bg-sidebar text-sidebar-foreground border-sidebar-border sticky top-0 z-10 border-b">
         <div className="mx-auto flex min-h-14 w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -456,41 +504,83 @@ export default function App() {
               ))}
         </section>
 
-        <section aria-label="Weekend weather">
+        <section aria-label="Next 24 hours weather" className="min-w-0">
           <Card className="rounded-none">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-sm">
                 <CloudSun className="size-4" aria-hidden />
-                Weekend weather
+                Next 24 hours
               </CardTitle>
               <CardDescription>
-                Placeholder forecast for the next four days.
+                Placeholder hourly forecast. Nothing here is live.
               </CardDescription>
             </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-2 gap-px overflow-hidden rounded-none bg-border ring-1 ring-border lg:grid-cols-4">
-                {weekend.map((day) => (
-                  <div
-                    key={day.day}
-                    className="flex flex-col gap-1 bg-card p-4"
-                  >
-                    <span className="text-xs font-medium">{day.day}</span>
-                    <day.icon
-                      className="my-1 size-6 text-muted-foreground"
-                      aria-hidden
-                    />
-                    <span className="text-sm font-semibold tabular-nums">
-                      {day.high}{" "}
-                      <span className="font-normal text-muted-foreground">
-                        / {day.low}
+            <CardContent className="flex flex-col gap-4 overflow-x-clip">
+              {refreshing ? (
+                <Skeleton className="h-36 w-full rounded-none" />
+              ) : (
+                <>
+                  {currentHourly && (
+                    <div className="flex flex-wrap items-center gap-3">
+                      <currentHourly.icon
+                        className="text-muted-foreground size-8 shrink-0"
+                        aria-hidden
+                      />
+                      <span className="flex min-w-0 flex-col">
+                        <span className="text-2xl font-semibold tabular-nums">
+                          {currentHourly.tempC}°C
+                        </span>
+                        <span className="text-xs text-muted-foreground">
+                          {currentHourly.condition}
+                        </span>
                       </span>
-                    </span>
-                    <span className="text-xs text-muted-foreground">
-                      {day.note}
-                    </span>
-                  </div>
-                ))}
-              </div>
+                      <span className="flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
+                        <Droplets className="size-3.5 shrink-0" aria-hidden />
+                        Rain {currentHourly.rainChancePct}%
+                      </span>
+                      <span className="flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
+                        <Wind className="size-3.5 shrink-0" aria-hidden />
+                        Wind {currentHourly.windKmh} km/h
+                      </span>
+                    </div>
+                  )}
+                  <ol
+                    aria-label="Hourly forecast for the next 24 hours. Scroll sideways to see all hours."
+                    className="flex min-w-0 gap-px overflow-x-auto pb-1"
+                  >
+                    {hourly.map((entry) => (
+                      <li
+                        key={entry.hourLabel + (entry.dayLabel ?? "")}
+                        aria-label={`${entry.dayLabel ?? entry.hourLabel}, ${entry.condition}, ${entry.tempC} degrees Celsius, rain chance ${entry.rainChancePct} percent, wind ${entry.windKmh} kilometres per hour`}
+                        className="bg-muted/40 flex w-16 shrink-0 flex-col items-center gap-1 px-2 py-3 text-center"
+                      >
+                        <span className="text-muted-foreground h-4 text-[11px] leading-4 font-medium whitespace-nowrap">
+                          {entry.dayLabel ?? ""}
+                        </span>
+                        <span className="whitespace-nowrap text-xs font-medium">
+                          {entry.hourLabel}
+                        </span>
+                        <entry.icon
+                          className="text-muted-foreground my-1 size-5"
+                          aria-hidden
+                        />
+                        <span className="font-semibold whitespace-nowrap tabular-nums text-sm">
+                          {entry.tempC}°C
+                        </span>
+                        <span className="sr-only">{entry.condition}</span>
+                        <span className="flex items-center gap-1 whitespace-nowrap text-[11px] text-muted-foreground tabular-nums">
+                          <Droplets className="size-3 shrink-0" aria-hidden />
+                          {entry.rainChancePct}%
+                        </span>
+                        <span className="flex items-center gap-1 whitespace-nowrap text-[11px] text-muted-foreground tabular-nums">
+                          <Wind className="size-3 shrink-0" aria-hidden />
+                          {entry.windKmh} km/h
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                </>
+              )}
             </CardContent>
           </Card>
         </section>
