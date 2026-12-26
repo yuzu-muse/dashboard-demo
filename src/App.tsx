@@ -303,30 +303,32 @@ export default function App() {
 
   return (
     <div className="min-h-svh bg-background text-foreground">
-      <header className="sticky top-0 z-10 border-b bg-background/95 backdrop-blur">
-        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-3 px-4 py-3 sm:px-6 lg:px-8">
+      <header className="bg-sidebar text-sidebar-foreground border-sidebar-border sticky top-0 z-10 border-b">
+        <div className="mx-auto flex min-h-14 w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <div className="flex min-w-0 flex-1 items-center gap-3">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-none bg-primary text-primary-foreground">
-              <LayoutDashboard className="size-5" aria-hidden />
-            </span>
-            <div className="min-w-0">
-              <h1 className="truncate text-base font-semibold">Daily brief</h1>
-              <p className="truncate text-xs text-muted-foreground">{today}</p>
+            <LayoutDashboard className="size-5 shrink-0" aria-hidden />
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="shrink-0 text-sm font-semibold">
+                Daily brief
+              </span>
+              <span
+                className="text-muted-foreground hidden min-w-0 truncate font-normal sm:inline"
+                aria-live="polite"
+              >
+                {refreshing
+                  ? "Refreshing..."
+                  : `Updated ${updatedAt.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`}
+              </span>
             </div>
           </div>
-          <p
-            className="hidden text-xs text-muted-foreground sm:block"
-            aria-live="polite"
-          >
-            {refreshing
-              ? "Refreshing..."
-              : `Updated ${updatedAt.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`}
-          </p>
           <Button
             type="button"
+            variant="ghost"
+            aria-label="Refresh dashboard"
+            title="Refresh dashboard"
             onClick={refresh}
             disabled={refreshing}
-            className="min-h-11 rounded-none px-4"
+            className="hover:bg-sidebar-accent hover:text-sidebar-accent-foreground size-11 shrink-0 rounded-none"
           >
             <RefreshCw
               className={cn(
@@ -335,12 +337,18 @@ export default function App() {
               )}
               aria-hidden
             />
-            Refresh
           </Button>
         </div>
       </header>
 
       <main className="@container/main mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-4 sm:px-6 md:gap-6 md:py-6 lg:px-8">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+            Daily brief
+          </h1>
+          <p className="text-sm text-muted-foreground">{today}</p>
+        </div>
+
         <section aria-label="At a glance">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {refreshing
