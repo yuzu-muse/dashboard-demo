@@ -326,13 +326,12 @@ export default function App() {
             variant="ghost"
             aria-label="Refresh dashboard"
             title="Refresh dashboard"
+            aria-busy={refreshing}
             onClick={refresh}
-            disabled={refreshing}
             className="hover:bg-sidebar-accent hover:text-sidebar-accent-foreground size-11 shrink-0 rounded-none"
           >
             <RefreshCw
               className={cn(
-                "size-4",
                 refreshing && "animate-spin motion-reduce:animate-none",
               )}
               aria-hidden
@@ -343,7 +342,7 @@ export default function App() {
 
       <main className="@container/main mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-4 sm:px-6 md:gap-6 md:py-6 lg:px-8">
         <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+          <h1 className="scroll-mt-[calc(3.5rem+env(safe-area-inset-top,0px))] text-2xl font-semibold tracking-tight sm:text-3xl">
             Daily brief
           </h1>
           <p className="text-sm text-muted-foreground">{today}</p>

@@ -126,5 +126,7 @@
   }
   html {
     @apply font-mono;
+    /* Sticky bar is min-h-14 (3.5rem); keep focused/scrolled-to content clear of it. */
+    scroll-padding-top: calc(3.5rem + env(safe-area-inset-top, 0px));
   }
 }
