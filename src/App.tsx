@@ -57,6 +57,11 @@ import {
   type HourlyChartEntry,
   type HourlyMetric,
 } from "@/components/hourly-chart";
+import {
+  CalendarSection,
+  type CalendarEventLike,
+  type CalendarView,
+} from "@/components/calendar-section";
 import { cn } from "@/lib/utils";
 
 type SectionId = "ai" | "tech" | "school" | "personal";
@@ -300,13 +305,117 @@ const filters: { id: Filter; label: string }[] = [
   { id: "personal", label: "Personal" },
 ];
 
+// Placeholder calendar events in the same shape the Space renders from
+// its calendar cache. Dates are relative to today so the month grid
+// always has dots and an agenda; nothing here is real or personal.
+function demoTodayIso(): string {
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+function demoAddDays(iso: string, days: number): string {
+  const d = new Date(`${iso}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+const demoToday = demoTodayIso();
+const demoCalendarEvents: CalendarEventLike[] = [
+  {
+    id: 1,
+    externalId: "demo-standup",
+    title: "Team standup",
+    date: demoToday,
+    endDate: null,
+    timeLabel: "10:00am \u2013 10:30am",
+    location: "Online",
+    description: "Placeholder daily sync.",
+    allDay: false,
+  },
+  {
+    id: 2,
+    externalId: "demo-appointment",
+    title: "Appointment",
+    date: demoToday,
+    endDate: null,
+    timeLabel: "3:00pm \u2013 4:00pm",
+    location: "Clinic",
+    description: "Placeholder afternoon appointment.",
+    allDay: false,
+  },
+  {
+    id: 3,
+    externalId: "demo-proposals",
+    title: "Project proposals due",
+    date: demoAddDays(demoToday, 2),
+    endDate: null,
+    timeLabel: null,
+    location: null,
+    description: "Placeholder deadline, all day.",
+    allDay: true,
+  },
+  {
+    id: 4,
+    externalId: "demo-review",
+    title: "Design review",
+    date: demoAddDays(demoToday, 5),
+    endDate: null,
+    timeLabel: "2:00pm \u2013 3:30pm",
+    location: "Meeting room",
+    description: "Placeholder review meeting.",
+    allDay: false,
+  },
+  {
+    id: 5,
+    externalId: "demo-workshop",
+    title: "Weekend workshop",
+    date: demoAddDays(demoToday, 9),
+    endDate: demoAddDays(demoToday, 10),
+    timeLabel: "9:00am \u2013 5:00pm",
+    location: "Training centre",
+    description: "Placeholder two-day workshop.",
+    allDay: false,
+  },
+  {
+    id: 6,
+    externalId: "demo-talk",
+    title: "Library talk",
+    date: demoAddDays(demoToday, 14),
+    endDate: null,
+    timeLabel: null,
+    location: "Library",
+    description: "Placeholder public talk.",
+    allDay: true,
+  },
+];
+
 // Session restore (demo equivalent of the Space ui_state blob): filter +
-// hourly metric under a versioned key, validated on read, 30-day expiry.
-// parse/serialize mirror the Space App helpers verbatim.
+// hourly metric + calendar view/month/selected day under a versioned
+// key, validated on read, 30-day expiry. parse/serialize mirror the
+// Space App helpers.
 const SESSION_KEY = "dashboard-demo:session:v1";
 const SESSION_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 const HOURLY_METRICS: HourlyMetric[] = ["temp", "precip", "wind"];
-type WeekendSession = { filter: Filter; metric: HourlyMetric };
+type WeekendSession = {
+  filter: Filter;
+  metric: HourlyMetric;
+  calView: CalendarView;
+  calMonth: string;
+  calSelected: string;
+};
+
+function validIsoDate(s: unknown): s is string {
+  if (typeof s !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const d = new Date(`${s}T12:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
+}
+
+function validIsoMonth(s: unknown): s is string {
+  if (typeof s !== "string" || !/^\d{4}-\d{2}$/.test(s)) return false;
+  const m = Number(s.slice(5, 7));
+  return m >= 1 && m <= 12;
+}
 
 function parseSession(raw: string | null): WeekendSession | null {
   if (!raw) return null;
@@ -327,7 +436,11 @@ function parseSession(raw: string | null): WeekendSession | null {
     const metric = HOURLY_METRICS.includes(s.metric as HourlyMetric)
       ? (s.metric as HourlyMetric)
       : "temp";
-    return { filter, metric };
+    const today = demoTodayIso();
+    const calView: CalendarView = s.calView === "agenda" ? "agenda" : "month";
+    const calMonth = validIsoMonth(s.calMonth) ? s.calMonth : today.slice(0, 7);
+    const calSelected = validIsoDate(s.calSelected) ? s.calSelected : today;
+    return { filter, metric, calView, calMonth, calSelected };
   } catch {
     return null;
   }
@@ -338,15 +451,17 @@ function serializeSession(state: WeekendSession): string {
 }
 
 function readSession(): WeekendSession {
+  const fallback: WeekendSession = {
+    filter: "all",
+    metric: "temp",
+    calView: "month",
+    calMonth: demoTodayIso().slice(0, 7),
+    calSelected: demoTodayIso(),
+  };
   try {
-    return (
-      parseSession(localStorage.getItem(SESSION_KEY)) ?? {
-        filter: "all",
-        metric: "temp",
-      }
-    );
+    return parseSession(localStorage.getItem(SESSION_KEY)) ?? fallback;
   } catch {
-    return { filter: "all", metric: "temp" };
+    return fallback;
   }
 }
 
@@ -387,12 +502,21 @@ export default function App() {
   const [initialSession] = useState(readSession);
   const [filter, setFilter] = useState<Filter>(initialSession.filter);
   const [metric, setMetric] = useState<HourlyMetric>(initialSession.metric);
+  const [calView, setCalView] = useState<CalendarView>(initialSession.calView);
+  const [calMonth, setCalMonth] = useState(initialSession.calMonth);
+  const [calSelected, setCalSelected] = useState(initialSession.calSelected);
   const [refreshing, setRefreshing] = useState(false);
   const [updatedAt, setUpdatedAt] = useState<Date>(() => new Date());
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sessionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const latestSession = useRef<WeekendSession>({ filter, metric });
-  latestSession.current = { filter, metric };
+  const latestSession = useRef<WeekendSession>({
+    filter,
+    metric,
+    calView,
+    calMonth,
+    calSelected,
+  });
+  latestSession.current = { filter, metric, calView, calMonth, calSelected };
 
   useEffect(
     () => () => {
@@ -405,15 +529,24 @@ export default function App() {
   useEffect(() => {
     sessionTimer.current = setTimeout(() => {
       try {
-        localStorage.setItem(SESSION_KEY, serializeSession({ filter, metric }));
+        localStorage.setItem(
+          SESSION_KEY,
+          serializeSession({
+            filter,
+            metric,
+            calView,
+            calMonth,
+            calSelected,
+          }),
+        );
       } catch {
-        // Storage unavailable (private mode etc.) — restore is best-effort.
+        // Storage unavailable (private mode etc.) \u2014 restore is best-effort.
       }
     }, 400);
     return () => {
       if (sessionTimer.current) clearTimeout(sessionTimer.current);
     };
-  }, [filter, metric]);
+  }, [filter, metric, calView, calMonth, calSelected]);
 
   useEffect(
     () => () => {
@@ -640,6 +773,20 @@ export default function App() {
                   </Card>
                 ))}
           </section>
+
+          <CalendarSection
+            events={demoCalendarEvents}
+            loading={refreshing}
+            view={calView}
+            onViewChange={setCalView}
+            selectedDate={calSelected}
+            onSelectedDateChange={setCalSelected}
+            month={calMonth}
+            onMonthChange={setCalMonth}
+            todayIso={demoToday}
+            fetchedLabel={refreshing ? null : "just now"}
+            sourceName="Google Calendar"
+          />
 
           <section aria-label="Next 24 hours weather" className="min-w-0">
             <Card className="rounded-none">
