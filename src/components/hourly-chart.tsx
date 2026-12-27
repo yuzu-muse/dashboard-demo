@@ -258,6 +258,7 @@ export function HourlyChart({
               type="button"
               role="tab"
               id={`hourly-tab-${m.key}`}
+              aria-controls="hourly-panel"
               aria-selected={active}
               aria-label={m.ariaLabel}
               onClick={() => setMetric(m.key)}
@@ -275,6 +276,7 @@ export function HourlyChart({
       </div>
       <div
         ref={containerRef}
+        id="hourly-panel"
         role="tabpanel"
         aria-labelledby={`hourly-tab-${metric}`}
         className="w-full min-w-0"
