@@ -2,7 +2,7 @@
 
 A generic daily brief dashboard demo, built with React, shadcn/ui, Tailwind CSS and Vite.
 
-Live site: https://yuzu-muse.github.io/spaces/dashboard-demo/
+Live site: https://yuzu-muse.github.io/spaces/dashboard/
 
 More demos: https://yuzu-muse.github.io/
 
