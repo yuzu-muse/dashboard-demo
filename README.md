@@ -16,6 +16,7 @@ Features shown:
 - At-a-glance stat cards for weather, events, tasks and unread items, following the shadcn SectionCards pattern with badges
 - Brief sections for AI news, tech news, school and personal items, built from shadcn Item rows with source badges and times
 - Section filter chips
+- A calendar section with month and agenda views over placeholder events
 - A weekend weather strip
 - An empty state example
 
