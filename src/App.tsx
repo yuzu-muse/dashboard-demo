@@ -11,6 +11,7 @@ import {
   CloudRain,
   CloudSun,
   Cpu,
+  GitBranch,
   Droplets,
   GraduationCap,
   Inbox,
@@ -23,7 +24,7 @@ import {
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Card,
   CardAction,
@@ -36,6 +37,7 @@ import {
 import {
   Empty,
   EmptyDescription,
+  EmptyHeader,
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
@@ -50,7 +52,11 @@ import {
   ItemTitle,
 } from "@/components/ui/item";
 import { Skeleton } from "@/components/ui/skeleton";
-import { HourlyChart, type HourlyChartEntry } from "@/components/hourly-chart";
+import {
+  HourlyChart,
+  type HourlyChartEntry,
+  type HourlyMetric,
+} from "@/components/hourly-chart";
 import { cn } from "@/lib/utils";
 
 type SectionId = "ai" | "tech" | "school" | "personal";
@@ -294,6 +300,56 @@ const filters: { id: Filter; label: string }[] = [
   { id: "personal", label: "Personal" },
 ];
 
+// Session restore (demo equivalent of the Space ui_state blob): filter +
+// hourly metric under a versioned key, validated on read, 30-day expiry.
+// parse/serialize mirror the Space App helpers verbatim.
+const SESSION_KEY = "dashboard-demo:session:v1";
+const SESSION_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+const HOURLY_METRICS: HourlyMetric[] = ["temp", "precip", "wind"];
+type WeekendSession = { filter: Filter; metric: HourlyMetric };
+
+function parseSession(raw: string | null): WeekendSession | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as {
+      v?: unknown;
+      savedAt?: unknown;
+      state?: Partial<WeekendSession>;
+    };
+    if (parsed.v !== 1 || typeof parsed.savedAt !== "number") return null;
+    if (Date.now() - parsed.savedAt > SESSION_MAX_AGE_MS) return null;
+    if (parsed.savedAt > Date.now()) return null;
+    const s = parsed.state;
+    if (!s || typeof s !== "object") return null;
+    const filter = filters.some((f) => f.id === s.filter)
+      ? (s.filter as Filter)
+      : "all";
+    const metric = HOURLY_METRICS.includes(s.metric as HourlyMetric)
+      ? (s.metric as HourlyMetric)
+      : "temp";
+    return { filter, metric };
+  } catch {
+    return null;
+  }
+}
+
+function serializeSession(state: WeekendSession): string {
+  return JSON.stringify({ v: 1, savedAt: Date.now(), state });
+}
+
+function readSession(): WeekendSession {
+  try {
+    return (
+      parseSession(localStorage.getItem(SESSION_KEY)) ?? {
+        filter: "all",
+        metric: "temp",
+      }
+    );
+  } catch {
+    return { filter: "all", metric: "temp" };
+  }
+}
+
 function StatSkeleton() {
   return (
     <Card className="rounded-none">
@@ -328,14 +384,49 @@ function SectionSkeleton() {
 }
 
 export default function App() {
-  const [filter, setFilter] = useState<Filter>("all");
+  const [initialSession] = useState(readSession);
+  const [filter, setFilter] = useState<Filter>(initialSession.filter);
+  const [metric, setMetric] = useState<HourlyMetric>(initialSession.metric);
   const [refreshing, setRefreshing] = useState(false);
   const [updatedAt, setUpdatedAt] = useState<Date>(() => new Date());
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const sessionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const latestSession = useRef<WeekendSession>({ filter, metric });
+  latestSession.current = { filter, metric };
 
   useEffect(
     () => () => {
       if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
+
+  // Debounced (400ms) session save; flushed immediately on unmount.
+  useEffect(() => {
+    sessionTimer.current = setTimeout(() => {
+      try {
+        localStorage.setItem(SESSION_KEY, serializeSession({ filter, metric }));
+      } catch {
+        // Storage unavailable (private mode etc.) — restore is best-effort.
+      }
+    }, 400);
+    return () => {
+      if (sessionTimer.current) clearTimeout(sessionTimer.current);
+    };
+  }, [filter, metric]);
+
+  useEffect(
+    () => () => {
+      if (!sessionTimer.current) return;
+      clearTimeout(sessionTimer.current);
+      try {
+        localStorage.setItem(
+          SESSION_KEY,
+          serializeSession(latestSession.current),
+        );
+      } catch {
+        // Best-effort flush only.
+      }
     },
     [],
   );
@@ -367,8 +458,11 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-svh overflow-x-clip bg-background text-foreground">
-      <header className="bg-sidebar text-sidebar-foreground border-sidebar-border sticky top-0 z-10 border-b">
+    <div className="bg-background text-foreground flex h-dvh flex-col overflow-hidden">
+      {/* Space composition: header pinned outside the internal scroller.
+          Demo adaptation: pt-safe on the header replaces the Space-only
+          SafeAreaTopScrim component (no @hatch/space-sdk in demos). */}
+      <header className="bg-sidebar text-sidebar-foreground border-sidebar-border z-10 shrink-0 border-b pt-safe">
         <div className="mx-auto flex min-h-14 w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <LayoutDashboard className="size-5 shrink-0" aria-hidden />
@@ -399,197 +493,233 @@ export default function App() {
                 aria-hidden
               />
             </Button>
+            <Badge variant="secondary" className="rounded-none">
+              Demo
+            </Badge>
+            <a
+              href="https://yuzu-muse.github.io/"
+              className={cn(
+                buttonVariants({ variant: "ghost", size: "sm" }),
+                "h-11 px-3 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+              )}
+            >
+              Home
+            </a>
+            <a
+              title="GitHub"
+              aria-label="GitHub"
+              href="https://github.com/yuzu-muse/dashboard-demo"
+              className={cn(
+                buttonVariants({ variant: "ghost", size: "sm" }),
+                "h-11 px-3 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+              )}
+            >
+              <GitBranch aria-hidden />
+              <span className="hidden sm:inline">GitHub</span>
+            </a>
           </div>
         </div>
       </header>
 
-      <main className="@container/main mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-4 sm:px-6 md:gap-6 md:py-6 lg:px-8">
-        <div className="flex flex-col gap-1">
-          <h1 className="scroll-mt-[calc(3.5rem+env(safe-area-inset-top,0px))] text-2xl font-semibold tracking-tight sm:text-3xl">
-            Daily brief
-          </h1>
-          <p className="text-sm text-muted-foreground">{today}</p>
-        </div>
+      <main className="min-h-0 w-full flex-1 overflow-y-auto">
+        <div className="@container/main mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:px-6 md:gap-6 md:pt-6 md:pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] lg:px-8">
+          <div className="flex flex-col gap-1">
+            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+              Daily brief
+            </h1>
+            <p className="text-sm text-muted-foreground">{today}</p>
+          </div>
 
-        <section aria-label="At a glance">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <section aria-label="At a glance">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              {refreshing
+                ? stats.map((stat) => <StatSkeleton key={stat.label} />)
+                : stats.map((stat) => (
+                    <Card key={stat.label} className="rounded-none">
+                      <CardHeader>
+                        <CardDescription className="flex items-center gap-2">
+                          <stat.icon className="size-4" aria-hidden />
+                          {stat.label}
+                        </CardDescription>
+                        <CardTitle className="text-2xl font-semibold tabular-nums">
+                          {stat.value}
+                        </CardTitle>
+                        <CardAction>
+                          <Badge variant="outline" className="rounded-none">
+                            {stat.up ? (
+                              <ArrowUpRight aria-hidden />
+                            ) : (
+                              <ArrowDownRight aria-hidden />
+                            )}
+                            {stat.badge}
+                          </Badge>
+                        </CardAction>
+                      </CardHeader>
+                      <CardFooter className="flex-col items-start gap-1 text-xs">
+                        <span className="font-medium">{stat.footer}</span>
+                        <span className="text-muted-foreground">
+                          {stat.detail}
+                        </span>
+                      </CardFooter>
+                    </Card>
+                  ))}
+            </div>
+          </section>
+
+          <nav
+            aria-label="Filter brief sections"
+            className="flex flex-wrap gap-2"
+          >
+            {filters.map((item) => (
+              <Button
+                key={item.id}
+                type="button"
+                variant={filter === item.id ? "default" : "outline"}
+                aria-pressed={filter === item.id}
+                onClick={() => setFilter(item.id)}
+                className="min-h-11 rounded-none px-4"
+              >
+                {item.label}
+              </Button>
+            ))}
+          </nav>
+
+          <section
+            aria-label="Brief sections"
+            className="grid grid-cols-1 gap-4 lg:grid-cols-2"
+          >
             {refreshing
-              ? stats.map((stat) => <StatSkeleton key={stat.label} />)
-              : stats.map((stat) => (
-                  <Card key={stat.label} className="rounded-none">
+              ? visible.map((section) => <SectionSkeleton key={section.id} />)
+              : visible.map((section) => (
+                  <Card key={section.id} className="rounded-none">
                     <CardHeader>
-                      <CardDescription className="flex items-center gap-2">
-                        <stat.icon className="size-4" aria-hidden />
-                        {stat.label}
-                      </CardDescription>
-                      <CardTitle className="text-2xl font-semibold tabular-nums">
-                        {stat.value}
+                      <CardTitle className="flex items-center gap-2 text-sm">
+                        <section.icon className="size-4" aria-hidden />
+                        {section.title}
                       </CardTitle>
                       <CardAction>
-                        <Badge variant="outline" className="rounded-none">
-                          {stat.up ? (
-                            <ArrowUpRight aria-hidden />
-                          ) : (
-                            <ArrowDownRight aria-hidden />
-                          )}
-                          {stat.badge}
+                        <Badge variant="secondary" className="rounded-none">
+                          {section.items.length} items
                         </Badge>
                       </CardAction>
                     </CardHeader>
-                    <CardFooter className="flex-col items-start gap-1 text-xs">
-                      <span className="font-medium">{stat.footer}</span>
-                      <span className="text-muted-foreground">
-                        {stat.detail}
-                      </span>
-                    </CardFooter>
+                    <CardContent>
+                      <ItemGroup className="gap-0">
+                        {section.items.map((item, index) => (
+                          <div key={item.headline}>
+                            {index > 0 && <ItemSeparator />}
+                            <Item className="rounded-none px-0">
+                              <ItemMedia
+                                variant="icon"
+                                className="text-muted-foreground"
+                              >
+                                <section.icon aria-hidden />
+                              </ItemMedia>
+                              <ItemContent className="min-w-0">
+                                <ItemTitle className="line-clamp-2 whitespace-normal">
+                                  {item.headline}
+                                </ItemTitle>
+                                <ItemDescription>{item.detail}</ItemDescription>
+                              </ItemContent>
+                              <ItemActions className="flex-col items-end gap-1.5">
+                                <Badge
+                                  variant="outline"
+                                  className="rounded-none"
+                                >
+                                  {item.source}
+                                </Badge>
+                                <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+                                  {item.time}
+                                </span>
+                              </ItemActions>
+                            </Item>
+                          </div>
+                        ))}
+                      </ItemGroup>
+                    </CardContent>
                   </Card>
                 ))}
-          </div>
-        </section>
+          </section>
 
-        <nav
-          aria-label="Filter brief sections"
-          className="flex flex-wrap gap-2"
-        >
-          {filters.map((item) => (
-            <Button
-              key={item.id}
-              type="button"
-              variant={filter === item.id ? "default" : "outline"}
-              aria-pressed={filter === item.id}
-              onClick={() => setFilter(item.id)}
-              className="min-h-11 rounded-none px-4"
+          <section aria-label="Next 24 hours weather" className="min-w-0">
+            <Card className="rounded-none">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-sm">
+                  <CloudSun className="size-4" aria-hidden />
+                  Next 24 hours
+                </CardTitle>
+                <CardDescription>
+                  Placeholder hourly forecast. Nothing here is live.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-4 overflow-x-clip">
+                {refreshing ? (
+                  <Skeleton className="h-36 w-full rounded-none" />
+                ) : (
+                  <>
+                    {currentHourly && (
+                      <div className="flex flex-wrap items-center gap-3">
+                        <currentHourly.icon
+                          className="text-muted-foreground size-8 shrink-0"
+                          aria-hidden
+                        />
+                        <span className="flex min-w-0 flex-col">
+                          <span className="text-2xl font-semibold tabular-nums">
+                            {currentHourly.tempC}°C
+                          </span>
+                          <span className="text-xs text-muted-foreground">
+                            {currentHourly.condition}
+                          </span>
+                        </span>
+                        <span className="flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
+                          <Droplets className="size-3.5 shrink-0" aria-hidden />
+                          Rain {currentHourly.rainChancePct}%
+                        </span>
+                        <span className="flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
+                          <Wind className="size-3.5 shrink-0" aria-hidden />
+                          Wind {currentHourly.windKmh} km/h
+                        </span>
+                      </div>
+                    )}
+                    <HourlyChart
+                      hours={chartHours}
+                      boundaryLabel="Next day"
+                      metric={metric}
+                      onMetricChange={setMetric}
+                    />
+                  </>
+                )}
+              </CardContent>
+            </Card>
+          </section>
+
+          <section aria-label="Saved for later">
+            <Empty className="rounded-none">
+              <EmptyHeader>
+                <EmptyMedia variant="icon" className="rounded-none">
+                  <Inbox aria-hidden />
+                </EmptyMedia>
+                <EmptyTitle>Nothing saved for later</EmptyTitle>
+                <EmptyDescription>
+                  This empty state is part of the demo. Items saved from the
+                  brief would appear here.
+                </EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          </section>
+
+          <footer className="flex flex-wrap items-center justify-between gap-2 border-t pt-4 text-xs text-muted-foreground">
+            <span>
+              Dashboard demo with static placeholder data. Nothing here is live.
+            </span>
+            <a
+              className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground"
+              href="https://yuzu-muse.github.io/"
             >
-              {item.label}
-            </Button>
-          ))}
-        </nav>
-
-        <section
-          aria-label="Brief sections"
-          className="grid grid-cols-1 gap-4 lg:grid-cols-2"
-        >
-          {refreshing
-            ? visible.map((section) => <SectionSkeleton key={section.id} />)
-            : visible.map((section) => (
-                <Card key={section.id} className="rounded-none">
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-sm">
-                      <section.icon className="size-4" aria-hidden />
-                      {section.title}
-                    </CardTitle>
-                    <CardAction>
-                      <Badge variant="secondary" className="rounded-none">
-                        {section.items.length} items
-                      </Badge>
-                    </CardAction>
-                  </CardHeader>
-                  <CardContent>
-                    <ItemGroup className="gap-0">
-                      {section.items.map((item, index) => (
-                        <div key={item.headline}>
-                          {index > 0 && <ItemSeparator />}
-                          <Item className="rounded-none px-0">
-                            <ItemMedia
-                              variant="icon"
-                              className="text-muted-foreground"
-                            >
-                              <section.icon aria-hidden />
-                            </ItemMedia>
-                            <ItemContent className="min-w-0">
-                              <ItemTitle className="line-clamp-2 whitespace-normal">
-                                {item.headline}
-                              </ItemTitle>
-                              <ItemDescription>{item.detail}</ItemDescription>
-                            </ItemContent>
-                            <ItemActions className="flex-col items-end gap-1.5">
-                              <Badge variant="outline" className="rounded-none">
-                                {item.source}
-                              </Badge>
-                              <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">
-                                {item.time}
-                              </span>
-                            </ItemActions>
-                          </Item>
-                        </div>
-                      ))}
-                    </ItemGroup>
-                  </CardContent>
-                </Card>
-              ))}
-        </section>
-
-        <section aria-label="Next 24 hours weather" className="min-w-0">
-          <Card className="rounded-none">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-sm">
-                <CloudSun className="size-4" aria-hidden />
-                Next 24 hours
-              </CardTitle>
-              <CardDescription>
-                Placeholder hourly forecast. Nothing here is live.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-4 overflow-x-clip">
-              {refreshing ? (
-                <Skeleton className="h-36 w-full rounded-none" />
-              ) : (
-                <>
-                  {currentHourly && (
-                    <div className="flex flex-wrap items-center gap-3">
-                      <currentHourly.icon
-                        className="text-muted-foreground size-8 shrink-0"
-                        aria-hidden
-                      />
-                      <span className="flex min-w-0 flex-col">
-                        <span className="text-2xl font-semibold tabular-nums">
-                          {currentHourly.tempC}°C
-                        </span>
-                        <span className="text-xs text-muted-foreground">
-                          {currentHourly.condition}
-                        </span>
-                      </span>
-                      <span className="flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
-                        <Droplets className="size-3.5 shrink-0" aria-hidden />
-                        Rain {currentHourly.rainChancePct}%
-                      </span>
-                      <span className="flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
-                        <Wind className="size-3.5 shrink-0" aria-hidden />
-                        Wind {currentHourly.windKmh} km/h
-                      </span>
-                    </div>
-                  )}
-                  <HourlyChart hours={chartHours} boundaryLabel="Next day" />
-                </>
-              )}
-            </CardContent>
-          </Card>
-        </section>
-
-        <section aria-label="Saved for later">
-          <Empty className="rounded-none">
-            <EmptyMedia>
-              <Inbox aria-hidden />
-            </EmptyMedia>
-            <EmptyTitle>Nothing saved for later</EmptyTitle>
-            <EmptyDescription>
-              This empty state is part of the demo. Items saved from the brief
-              would appear here.
-            </EmptyDescription>
-          </Empty>
-        </section>
-
-        <footer className="flex flex-wrap items-center justify-between gap-2 border-t pt-4 text-xs text-muted-foreground">
-          <span>
-            Dashboard demo with static placeholder data. Nothing here is live.
-          </span>
-          <a
-            className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground"
-            href="https://yuzu-muse.github.io/"
-          >
-            More demos
-          </a>
-        </footer>
+              More demos
+            </a>
+          </footer>
+        </div>
       </main>
     </div>
   );

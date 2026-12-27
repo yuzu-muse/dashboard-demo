@@ -201,12 +201,15 @@ const METRIC_STYLE: Record<HourlyMetric, { stroke: string; fill: string }> = {
    (the demo passes "Next day" because its placeholder data has no dates). */
 export function HourlyChart({
   hours,
+  metric,
+  onMetricChange,
   boundaryLabel,
 }: {
   hours: HourlyChartEntry[];
+  metric: HourlyMetric;
+  onMetricChange: (metric: HourlyMetric) => void;
   boundaryLabel?: string;
 }) {
-  const [metric, setMetric] = useState<HourlyMetric>("temp");
   const containerRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(320);
 
@@ -261,7 +264,7 @@ export function HourlyChart({
               aria-controls="hourly-panel"
               aria-selected={active}
               aria-label={m.ariaLabel}
-              onClick={() => setMetric(m.key)}
+              onClick={() => onMetricChange(m.key)}
               className={cn(
                 "min-h-11 shrink-0 rounded-none px-3 text-sm",
                 active
