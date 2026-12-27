@@ -333,11 +333,12 @@ export function HourlyChart({
             if (!isLabelTick(index, step, boundary)) return null;
             const value = values[index];
             const x = xFor(index);
+            const labelX = Math.min(Math.max(x, 14), width - 14);
             return (
               <g key={entry.timeIso}>
                 {value != null && (
                   <text
-                    x={x}
+                    x={labelX}
                     y={yFor(value) - 6}
                     textAnchor="middle"
                     fontSize="11"
@@ -347,7 +348,7 @@ export function HourlyChart({
                   </text>
                 )}
                 <text
-                  x={x}
+                  x={labelX}
                   y={HOUR_LABEL_Y}
                   textAnchor="middle"
                   fontSize="11"
@@ -357,7 +358,7 @@ export function HourlyChart({
                 </text>
                 {boundary && (
                   <text
-                    x={x}
+                    x={labelX}
                     y={DAY_LABEL_Y}
                     textAnchor="middle"
                     fontSize="11"
