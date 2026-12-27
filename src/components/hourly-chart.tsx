@@ -65,8 +65,11 @@ export function isLabelTick(
   index: number,
   step: number,
   dayBoundary: boolean,
+  nearBoundary = false,
 ): boolean {
-  return index === 0 || dayBoundary || index % step === 0;
+  if (index === 0 || dayBoundary) return true;
+  if (nearBoundary) return false;
+  return index % step === 0;
 }
 
 /* slotWidth = containerWidth / hourCount; step = max(2, ceil(44 / slotWidth)).
@@ -225,6 +228,7 @@ export function HourlyChart({
   const plotWidth = Math.max(0, width - PAD_X * 2);
   const slotWidth = count > 0 ? plotWidth / count : 0;
   const step = labelStepForWidth(plotWidth, count);
+  const boundaryIndex = hours.findIndex((_, i) => isDayBoundary(hours, i));
   const values = hours.map((entry) => metricValue(entry, metric));
   const domain = metric === "precip" ? PRECIP_DOMAIN : paddedDomain(values);
   const range = domain.max - domain.min;
@@ -330,7 +334,9 @@ export function HourlyChart({
           )}
           {hours.map((entry, index) => {
             const boundary = isDayBoundary(hours, index);
-            if (!isLabelTick(index, step, boundary)) return null;
+            const nearBoundary =
+              boundaryIndex > 0 && Math.abs(index - boundaryIndex) <= 1;
+            if (!isLabelTick(index, step, boundary, nearBoundary)) return null;
             const value = values[index];
             const x = xFor(index);
             const labelX = Math.min(Math.max(x, 14), width - 14);
