@@ -50,6 +50,7 @@ import {
   ItemTitle,
 } from "@/components/ui/item";
 import { Skeleton } from "@/components/ui/skeleton";
+import { HourlyChart, type HourlyChartEntry } from "@/components/hourly-chart";
 import { cn } from "@/lib/utils";
 
 type SectionId = "ai" | "tech" | "school" | "personal";
@@ -269,6 +270,22 @@ const hourly: HourlyPlaceholder[] = hourlyConditions.map((entry, index) => {
   };
 });
 
+/* Adapter: give the placeholder hours synthetic ISO times starting today
+   at hourlyStartHour so the chart's Now / thinning / day-boundary logic
+   (which reads timeIso) works on date-less demo data. The date itself is
+   never displayed; the boundary label is overridden with "Next day". */
+const chartHours: HourlyChartEntry[] = hourly.map((entry, index) => {
+  const date = new Date(2026, 11, 27, hourlyStartHour + index);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return {
+    timeIso: `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:00`,
+    condition: entry.condition,
+    tempC: entry.tempC,
+    rainChancePct: entry.rainChancePct,
+    windKmh: entry.windKmh,
+  };
+});
+
 const filters: { id: Filter; label: string }[] = [
   { id: "all", label: "All sections" },
   { id: "ai", label: "AI news" },
@@ -353,38 +370,36 @@ export default function App() {
     <div className="min-h-svh overflow-x-clip bg-background text-foreground">
       <header className="bg-sidebar text-sidebar-foreground border-sidebar-border sticky top-0 z-10 border-b">
         <div className="mx-auto flex min-h-14 w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-          <div className="flex min-w-0 flex-1 items-center gap-3">
+          <div className="flex min-w-0 items-center gap-3">
             <LayoutDashboard className="size-5 shrink-0" aria-hidden />
-            <div className="flex min-w-0 items-center gap-2">
-              <span className="shrink-0 text-sm font-semibold">
-                Daily brief
-              </span>
-              <span
-                className="text-muted-foreground hidden min-w-0 truncate font-normal sm:inline"
-                aria-live="polite"
-              >
-                {refreshing
-                  ? "Refreshing..."
-                  : `Updated ${updatedAt.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`}
-              </span>
-            </div>
+            <span className="shrink-0 text-sm font-semibold">Daily brief</span>
           </div>
-          <Button
-            type="button"
-            variant="ghost"
-            aria-label="Refresh dashboard"
-            title="Refresh dashboard"
-            aria-busy={refreshing}
-            onClick={refresh}
-            className="hover:bg-sidebar-accent hover:text-sidebar-accent-foreground size-11 shrink-0 rounded-none"
-          >
-            <RefreshCw
-              className={cn(
-                refreshing && "animate-spin motion-reduce:animate-none",
-              )}
-              aria-hidden
-            />
-          </Button>
+          <div className="flex shrink-0 items-center gap-2">
+            <span
+              className="hidden truncate text-sm font-normal text-muted-foreground sm:inline"
+              aria-live="polite"
+            >
+              {refreshing
+                ? "Refreshing..."
+                : `Updated ${updatedAt.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`}
+            </span>
+            <Button
+              type="button"
+              variant="ghost"
+              aria-label="Refresh dashboard"
+              title="Refresh dashboard"
+              aria-busy={refreshing}
+              onClick={refresh}
+              className="hover:bg-sidebar-accent hover:text-sidebar-accent-foreground size-11 shrink-0 rounded-none"
+            >
+              <RefreshCw
+                className={cn(
+                  refreshing && "animate-spin motion-reduce:animate-none",
+                )}
+                aria-hidden
+              />
+            </Button>
+          </div>
         </div>
       </header>
 
@@ -544,41 +559,7 @@ export default function App() {
                       </span>
                     </div>
                   )}
-                  <ol
-                    aria-label="Hourly forecast for the next 24 hours. Scroll sideways to see all hours."
-                    className="flex min-w-0 gap-px overflow-x-auto pb-1"
-                  >
-                    {hourly.map((entry) => (
-                      <li
-                        key={entry.hourLabel + (entry.dayLabel ?? "")}
-                        aria-label={`${entry.dayLabel ?? entry.hourLabel}, ${entry.condition}, ${entry.tempC} degrees Celsius, rain chance ${entry.rainChancePct} percent, wind ${entry.windKmh} kilometres per hour`}
-                        className="bg-muted/40 flex w-16 shrink-0 flex-col items-center gap-1 px-2 py-3 text-center"
-                      >
-                        <span className="text-muted-foreground h-4 text-[11px] leading-4 font-medium whitespace-nowrap">
-                          {entry.dayLabel ?? ""}
-                        </span>
-                        <span className="whitespace-nowrap text-xs font-medium">
-                          {entry.hourLabel}
-                        </span>
-                        <entry.icon
-                          className="text-muted-foreground my-1 size-5"
-                          aria-hidden
-                        />
-                        <span className="font-semibold whitespace-nowrap tabular-nums text-sm">
-                          {entry.tempC}°C
-                        </span>
-                        <span className="sr-only">{entry.condition}</span>
-                        <span className="flex items-center gap-1 whitespace-nowrap text-[11px] text-muted-foreground tabular-nums">
-                          <Droplets className="size-3 shrink-0" aria-hidden />
-                          {entry.rainChancePct}%
-                        </span>
-                        <span className="flex items-center gap-1 whitespace-nowrap text-[11px] text-muted-foreground tabular-nums">
-                          <Wind className="size-3 shrink-0" aria-hidden />
-                          {entry.windKmh} km/h
-                        </span>
-                      </li>
-                    ))}
-                  </ol>
+                  <HourlyChart hours={chartHours} boundaryLabel="Next day" />
                 </>
               )}
             </CardContent>
