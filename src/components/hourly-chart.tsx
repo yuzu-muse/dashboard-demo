@@ -335,7 +335,8 @@ export function HourlyChart({
           {hours.map((entry, index) => {
             const boundary = isDayBoundary(hours, index);
             const nearBoundary =
-              boundaryIndex > 0 && Math.abs(index - boundaryIndex) <= 1;
+              boundaryIndex > 0 &&
+              Math.abs(index - boundaryIndex) * slotWidth < 44;
             if (!isLabelTick(index, step, boundary, nearBoundary)) return null;
             const value = values[index];
             const x = xFor(index);
